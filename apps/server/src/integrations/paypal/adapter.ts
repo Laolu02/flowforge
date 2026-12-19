@@ -1,3 +1,4 @@
+import { fetchTyped } from "../../shared/fetch.js";
 import { env } from "../../config.js";
 import { badRequest } from "../../shared/errors.js";
 import type { PaymentProviderAdapter, PaymentVerificationResult, VerifiedWebhookEvent } from "../types.js";
@@ -12,7 +13,7 @@ async function accessToken(secrets: Record<string, string>): Promise<string> {
   const clientSecret = secrets.clientSecret || env.PAYPAL_CLIENT_SECRET;
   if (!clientId || !clientSecret) throw badRequest("PayPal credentials are not configured");
   const auth = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
-  const res = await fetch(`${apiBase()}/v1/oauth2/token`, {
+  const res = await fetchTyped(`${apiBase()}/v1/oauth2/token`, {
     method: "POST",
     headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/x-www-form-urlencoded" },
     body: "grant_type=client_credentials"
@@ -87,7 +88,7 @@ export const paypalAdapter: PaymentProviderAdapter = {
     const token = await accessToken(secrets);
     const webhookId = secrets.webhookId || fallbackWebhookId || env.PAYPAL_WEBHOOK_ID;
     if (!webhookId) throw badRequest("PayPal webhook id is not configured");
-    const verifyRes = await fetch(`${apiBase()}/v1/notifications/verify-webhook-signature`, {
+    const verifyRes = await fetchTyped(`${apiBase()}/v1/notifications/verify-webhook-signature`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -108,7 +109,7 @@ export const paypalAdapter: PaymentProviderAdapter = {
 
   async verifyPayment(paymentReference, secrets): Promise<PaymentVerificationResult> {
     const token = await accessToken(secrets);
-    const res = await fetch(`${apiBase()}/v2/checkout/orders/${encodeURIComponent(paymentReference)}`, {
+    const res = await fetchTyped(`${apiBase()}/v2/checkout/orders/${encodeURIComponent(paymentReference)}`, {
       headers: { Authorization: `Bearer ${token}` }
     });
     if (!res.ok) throw badRequest(`PayPal order lookup failed (${res.status})`);

@@ -1,3 +1,4 @@
+import { fetchTyped } from "../../shared/fetch.js";
 import { badRequest } from "../../shared/errors.js";
 
 export interface CalendarSecrets {
@@ -7,11 +8,11 @@ export interface CalendarSecrets {
   calendarId?: string;
 }
 
-async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 15000): Promise<Response> {
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 15000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    return await fetchTyped(url, { ...init, signal: controller.signal });
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") throw new Error(`Google Calendar request timed out after ${timeoutMs}ms`);
     throw err;

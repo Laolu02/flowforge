@@ -1,3 +1,4 @@
+import { fetchTyped } from "../../shared/fetch.js";
 import { env } from "../../config.js";
 import { AppError, badRequest } from "../../shared/errors.js";
 
@@ -8,7 +9,7 @@ export async function fireworksChat(messages: ChatMessage[], opts: { temperature
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 60000);
   try {
-    const res = await fetch("https://api.fireworks.ai/inference/v1/chat/completions", {
+    const res = await fetchTyped("https://api.fireworks.ai/inference/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${env.FIREWORKS_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({

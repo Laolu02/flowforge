@@ -1,3 +1,4 @@
+import { fetchTyped } from "../../shared/fetch.js";
 import { env } from "../../config.js";
 import { badRequest } from "../../shared/errors.js";
 
@@ -29,7 +30,7 @@ export async function sendViaSendByte(input: SendEmailInput, secrets: Record<str
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
-    const res = await fetch(endpoint, {
+    const res = await fetchTyped(endpoint, {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -76,7 +77,7 @@ export async function sendViaResend(input: SendEmailInput, secrets: Record<strin
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
-    const res = await fetch(endpoint, {
+    const res = await fetchTyped(endpoint, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,

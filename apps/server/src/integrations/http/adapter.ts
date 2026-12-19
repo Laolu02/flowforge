@@ -1,3 +1,4 @@
+import { fetchTyped } from "../../shared/fetch.js";
 import { isPrivateIp } from "@flowforge/shared";
 import { badRequest } from "../../shared/errors.js";
 
@@ -43,7 +44,7 @@ export async function performHttpRequest(input: HttpRequestInput): Promise<{ sta
   const onAbort = () => controller.abort();
   input.abortSignal?.addEventListener("abort", onAbort, { once: true });
   try {
-    const res = await fetch(url, {
+    const res = await fetchTyped(url, {
       method: input.method.toUpperCase(),
       headers: { "content-type": "application/json", ...(input.headers ?? {}) },
       body: input.body !== undefined && input.method.toUpperCase() !== "GET" ? JSON.stringify(input.body) : undefined,
