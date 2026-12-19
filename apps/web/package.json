@@ -15,9 +15,9 @@
     "@flowforge/node-definitions": "workspace:*",
     "@tanstack/react-query": "5.62.11",
     "@xyflow/react": "12.3.6",
-    "next": "15.1.4",
-    "react": "19.0.0",
-    "react-dom": "19.0.0",
+    "next": "15.5.31",
+    "react": "19.0.9",
+    "react-dom": "19.0.9",
     "zod": "3.23.8",
     "zustand": "5.0.2"
   },
