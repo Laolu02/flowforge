@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { Router } from "express";
-import { CreateWorkflowSchema, ExecuteWorkflowSchema, TestWorkflowSchema, UpdateWorkflowSchema, type WorkflowSpec } from "@flowforge/contracts";
+import { buildTestPayload, CreateWorkflowSchema, ExecuteWorkflowSchema, TestWorkflowSchema, UpdateWorkflowSchema, type WorkflowSpec } from "@flowforge/contracts";
 import { stableStringify } from "@flowforge/shared";
 import { prisma } from "../../infrastructure/db.js";
 import { requireAuth, requireWorkspace } from "../../middleware/auth.js";
@@ -181,12 +181,13 @@ workflowsRouter.post("/:id/test", asyncHandler(async (req, res) => {
   const input = TestWorkflowSchema.parse(req.body ?? {});
   const latest = latestDraftOrActive(workflow.versions);
   if (!latest) throw badRequest("Workflow has no definition");
-  validateGraph(latest.definition);
+  const spec = validateGraph(latest.definition);
+  const triggerPayload = buildTestPayload(spec, input.payload);
   const execution = await createExecutionWithOutbox({
     workflowId: workflow.id,
     workflowVersionId: latest.id,
     workspaceId: workflow.workspaceId,
-    triggerPayload: input.payload,
+    triggerPayload,
     correlationId: `test-${crypto.randomUUID()}`
   });
   return ok(res, { executionId: execution.id, status: execution.status }, {}, 202);

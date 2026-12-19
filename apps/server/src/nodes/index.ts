@@ -16,7 +16,7 @@ import type { NodeDefinition, NodeExecutionContext } from "../engine/executor/no
 import { NodeRegistry } from "../engine/registry/registry.js";
 import { stripeAdapter } from "../integrations/stripe/adapter.js";
 import { paypalAdapter } from "../integrations/paypal/adapter.js";
-import { performHttpRequest } from "../integrations/http/adapter.js";
+import { assertReadOnlyHttpMethod, performHttpRequest } from "../integrations/http/adapter.js";
 import { createCalendarEvent, listCalendarEvents } from "../integrations/google-calendar/adapter.js";
 import { createVirtualCard, simulateIssuingPurchase } from "../integrations/stripe-issuing/adapter.js";
 import { performInventoryOperation } from "../integrations/inventory/adapter.js";
@@ -97,13 +97,18 @@ const httpAction: NodeDefinition<z.infer<typeof HttpConfigSchema>> = {
   async execute(ctx, rawConfig) {
     const config = resolveConfig(rawConfig as Record<string, unknown>, ctx) as z.infer<typeof HttpConfigSchema>;
     const headers: Record<string, string> = { ...(config.headers ?? {}) };
+    let companyBackendConnection = false;
     if (config.credentialId) {
       const resolved = await ctx.credentials.resolve(config.credentialId, "GENERIC_HTTP");
       if (resolved.secrets.authHeader) headers.Authorization = resolved.secrets.authHeader;
-    } else {
+      companyBackendConnection = true;
+    } else if (config.integrationId) {
+      // Explicitly connected company backend/inventory integration: strictly read-only.
       const secrets = await resolveIntegrationSecrets(ctx, config.integrationId, "GENERIC_HTTP").catch(() => null);
+      if (secrets) companyBackendConnection = true;
       if (secrets?.authHeader) headers.Authorization = secrets.authHeader;
     }
+    if (companyBackendConnection) assertReadOnlyHttpMethod(config.method);
     const response = await performHttpRequest({
       method: config.method,
       url: config.url,

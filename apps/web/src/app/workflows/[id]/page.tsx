@@ -7,6 +7,7 @@ import {
   useNodesState, useEdgesState, type Node, type Edge, type Connection
 } from "@xyflow/react";
 import { NODE_CATALOG } from "@flowforge/node-definitions";
+import { buildTestPayload } from "@flowforge/contracts";
 import { Shell } from "@/components/Shell";
 import { api } from "@/lib/api";
 import { PageLoader, StatusBadge } from "@/components/ui";
@@ -96,49 +97,6 @@ function fromFlow(baseSpec: any, nodes: Node[], edges: Edge[]) {
 }
 
 
-const SAMPLE_TRIGGER_VALUES: Record<string, unknown> = {
-  email: "customer@example.com",
-  customerEmail: "customer@example.com",
-  customer_email: "customer@example.com",
-  firstName: "Ada",
-  lastName: "Okafor",
-  name: "Ada Okafor",
-  company: "Example Co",
-  leadId: "LEAD-100",
-  score: 82,
-  amount: 4999,
-  currency: "USD",
-  paymentReference: "pi_demo_123",
-  payment_reference: "pi_demo_123",
-  status: "completed",
-  provider: "internal",
-  quantity: 6,
-  threshold: 10,
-  sku: "SKU-42",
-  ticketId: "T-100",
-  priority: "high",
-  subject: "Sample subject"
-};
-
-function inferTriggerSample(spec: any): Record<string, unknown> {
-  const text = JSON.stringify(spec?.nodes ?? []);
-  const fields = [...new Set([...text.matchAll(/\{\{\s*trigger\.([a-zA-Z0-9_.-]+)\s*\}\}/g)].map(m => m[1]!))];
-  const payload: Record<string, unknown> = {};
-  for (const field of fields) {
-    const parts = field.split(".");
-    let cursor = payload;
-    parts.forEach((part, index) => {
-      if (index === parts.length - 1) {
-        if (!(part in cursor)) cursor[part] = SAMPLE_TRIGGER_VALUES[part] ?? "sample";
-      } else {
-        if (!cursor[part] || typeof cursor[part] !== "object") cursor[part] = {};
-        cursor = cursor[part] as Record<string, unknown>;
-      }
-    });
-  }
-  return payload;
-}
-
 function parseScalar(text: string): unknown {
   const trimmed = text.trim();
   if (trimmed === "true") return true;
@@ -207,7 +165,7 @@ function NodeConfigForm({ node, integrations, onChange }: { node: any; integrati
           <div className="field"><label>Timeout (ms)</label><input type="number" value={Number(config.timeoutMs ?? 15000)} onChange={e => set("timeoutMs", Number(e.target.value))} /></div>
         </div>
         <div className="field"><label>URL</label><input value={String(config.url ?? "")} onChange={e => set("url", e.target.value)} placeholder="https://api.example.com/resource" /></div>
-        <div className="field"><label>Integration</label><select value={String(config.integrationId ?? "")} onChange={e => set("integrationId", e.target.value || undefined)}>{integrationOptions("GENERIC_HTTP")}</select><StaleIntegrationNote integrationId={config.integrationId} integrations={integrations} /></div>
+        <div className="field"><label>Company backend integration (read-only)</label><select value={String(config.integrationId ?? "")} onChange={e => set("integrationId", e.target.value || undefined)}>{integrationOptions("GENERIC_HTTP")}</select><StaleIntegrationNote integrationId={config.integrationId} integrations={integrations} /><span className="helper">When a company backend integration is selected, only GET and HEAD requests are allowed.</span></div>
         <JsonField label="Headers" value={config.headers ?? {}} onChange={v => set("headers", v)} />
         <JsonField label="Request body" value={config.body ?? {}} onChange={v => set("body", v)} />
       </div>
@@ -284,11 +242,10 @@ function NodeConfigForm({ node, integrations, onChange }: { node: any; integrati
     return (
       <div className="stack-sm">
         <div className="field"><label>Inventory HTTP integration</label><select value={String(config.integrationId ?? "")} onChange={e => set("integrationId", e.target.value || undefined)}>{integrationOptions("GENERIC_HTTP")}</select><StaleIntegrationNote integrationId={config.integrationId} integrations={integrations} /></div>
-        <div className="field"><label>Operation</label><select value={String(config.operation ?? "list")} onChange={e => set("operation", e.target.value)}><option value="list">List items</option><option value="get">Get item</option><option value="create">Create item</option><option value="update">Update item</option></select></div>
+        <div className="field"><label>Operation (read-only)</label><select value={String(config.operation ?? "list")} onChange={e => set("operation", e.target.value)}><option value="list">List items</option><option value="get">Get item</option></select><span className="helper">Company backend connections only allow read operations (GET).</span></div>
         <div className="field"><label>Resource path</label><input value={String(config.path ?? "")} onChange={e => set("path", e.target.value || undefined)} placeholder="/items" /></div>
-        {(config.operation === "get" || config.operation === "update") && <div className="field"><label>Item ID</label><input value={String(config.itemId ?? "")} onChange={e => set("itemId", e.target.value || undefined)} /></div>}
+        {config.operation === "get" && <div className="field"><label>Item ID</label><input value={String(config.itemId ?? "")} onChange={e => set("itemId", e.target.value || undefined)} /></div>}
         <JsonField label="Query parameters" value={config.query ?? {}} onChange={v => set("query", v)} />
-        {config.operation !== "list" && config.operation !== "get" && <JsonField label="Request body" value={config.body ?? {}} onChange={v => set("body", v)} />}
       </div>
     );
   }
@@ -519,13 +476,13 @@ export default function WorkflowBuilderPage() {
   }
 
   function openTest() {
-    const trigger = spec?.nodes?.find((n: any) => n.id === spec.triggerNodeId);
-    const configured = trigger?.config?.samplePayload;
-    const sample = configured && typeof configured === "object" && Object.keys(configured).length > 0
-      ? configured
-      : inferTriggerSample(spec);
+    const sample = buildTestPayload(currentSpec() ?? spec);
     setTestPayload(JSON.stringify(sample, null, 2));
     setTestOpen(true);
+  }
+
+  function regenerateTestPayload() {
+    setTestPayload(JSON.stringify(buildTestPayload(currentSpec() ?? spec), null, 2));
   }
 
   async function runTest() {
@@ -682,7 +639,11 @@ export default function WorkflowBuilderPage() {
         <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="test-title" onClick={() => setTestOpen(false)}>
           <div className="modal" style={{ maxWidth: 520 }} onClick={e => e.stopPropagation()}>
             <div><h2 id="test-title">Test run payload</h2><p className="muted small" style={{ marginTop: 4 }}>The draft is saved, then executed once with this trigger payload. You can inspect the run in Executions.</p></div>
-            <div className="field"><label htmlFor="test-payload">Trigger payload (JSON)</label><textarea id="test-payload" className="mono" style={{ minHeight: 170 }} value={testPayload} onChange={e => setTestPayload(e.target.value)} spellCheck={false} /></div>
+            <div className="field">
+              <div className="spread"><label htmlFor="test-payload">Trigger payload (JSON)</label><button type="button" className="btn sm ghost" onClick={regenerateTestPayload}>Auto-generate</button></div>
+              <textarea id="test-payload" className="mono" style={{ minHeight: 170 }} value={testPayload} onChange={e => setTestPayload(e.target.value)} spellCheck={false} />
+              <span className="helper">Generated from the workflow's trigger expressions, conditions and saved sample payload.</span>
+            </div>
             <div className="modal-actions">
               <button className="btn secondary" onClick={() => setTestOpen(false)} disabled={busy}>Cancel</button>
               <button className="btn primary" onClick={runTest} disabled={busy}>{busy ? "Starting…" : "Start test run"}</button>

@@ -20,14 +20,15 @@ export async function performInventoryOperation(secrets: Record<string, string>,
   body?: unknown;
   timeoutMs?: number;
 }): Promise<Record<string, unknown>> {
+  if (config.operation !== "list" && config.operation !== "get") {
+    throw badRequest("Inventory connections are read-only. Only list and get operations are allowed.");
+  }
   const baseUrl = secrets.baseUrl || "";
   const url = buildUrl(baseUrl, config.path, config.operation, config.itemId, config.query);
   const headers: Record<string, string> = { Accept: "application/json" };
   if (secrets.authHeader) headers.Authorization = secrets.authHeader;
-  const method = config.operation === "list" || config.operation === "get"
-    ? "GET"
-    : config.operation === "create" ? "POST" : "PATCH";
-  const response = await performHttpRequest({ method, url, headers, body: config.body, timeoutMs: config.timeoutMs ?? 15000 });
+  const method = "GET";
+  const response = await performHttpRequest({ method, url, headers, timeoutMs: config.timeoutMs ?? 15000 });
   if (response.status >= 400) throw new Error(`Inventory API request failed with status ${response.status}`);
   const body = response.body as any;
   return {

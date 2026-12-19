@@ -12,7 +12,7 @@ const PROVIDERS: { key: ProviderTab; label: string; description: string }[] = [
   { key: "stripe", label: "Stripe", description: "Payments and checkout events" },
   { key: "paypal", label: "PayPal", description: "Orders, captures and payment events" },
   { key: "email", label: "Email", description: "Resend, SendByte or Gmail SMTP" },
-  { key: "http", label: "HTTP service", description: "Your existing APIs and webhooks" },
+  { key: "http", label: "Company backend / Inventory", description: "Read-only API connection" },
   { key: "google-calendar", label: "Google Calendar", description: "List and create calendar events" },
   { key: "stripe-issuing", label: "Stripe Issuing", description: "Approval-gated virtual card purchases" }
 ];
@@ -131,7 +131,7 @@ export default function IntegrationsPage() {
                   <div key={int.id} style={{ padding: "14px 18px", borderBottom: "1px solid var(--border)" }}>
                     <div className="spread" style={{ alignItems: "flex-start" }}>
                       <div style={{ minWidth: 0 }}>
-                        <div className="row-wrap"><strong>{int.name}</strong><span className="badge teal">{int.provider}</span><span className={`badge dot ${int.isActive ? "active" : "neutral"}`}>{int.isActive ? "ACTIVE" : "INACTIVE"}</span></div>
+                        <div className="row-wrap"><strong>{int.name}</strong><span className="badge teal">{int.provider}</span>{int.provider === "GENERIC_HTTP" && <span className="badge warning">READ-ONLY</span>}<span className={`badge dot ${int.isActive ? "active" : "neutral"}`}>{int.isActive ? "ACTIVE" : "INACTIVE"}</span></div>
                         <div className="muted xs mono" style={{ marginTop: 4 }}>{int.id}</div>
                         <div className="muted xs" style={{ marginTop: 3 }}>Added {fmtDate(int.createdAt)}</div>
                       </div>

@@ -565,3 +565,15 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
   .builder-toolbar > .row-wrap .btn { padding-left: 9px; padding-right: 9px; }
   .page-header .header-actions .btn { flex: 1 1 100%; }
 }
+
+/* Prevent grid children from forcing horizontal overflow on narrow screens */
+@media (max-width: 960px) {
+  .overview-grid, .exec-layout, .ai-layout, .grid-2, .grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .overview-grid > *, .exec-layout > *, .ai-layout > *, .grid-2 > *, .grid-3 > *, .stack > * {
+    min-width: 0;
+  }
+  .chart-col { min-width: 0; }
+  .chart-label { font-size: 9px; }
+}

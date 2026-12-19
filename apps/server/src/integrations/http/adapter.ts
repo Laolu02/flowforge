@@ -1,6 +1,17 @@
 import { isPrivateIp } from "@flowforge/shared";
 import { badRequest } from "../../shared/errors.js";
 
+export function isReadOnlyHttpMethod(method: string): boolean {
+  const normalized = method.toUpperCase();
+  return normalized === "GET" || normalized === "HEAD";
+}
+
+export function assertReadOnlyHttpMethod(method: string, context = "Company backend connections") {
+  if (!isReadOnlyHttpMethod(method)) {
+    throw badRequest(`${context} are read-only. Only GET and HEAD requests are allowed (received ${method.toUpperCase()}).`);
+  }
+}
+
 export interface HttpRequestInput {
   method: string;
   url: string;
