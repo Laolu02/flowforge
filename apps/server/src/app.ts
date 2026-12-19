@@ -1,5 +1,5 @@
 import express from "express";
-import helmet from "helmet";
+import helmetModule from "helmet";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { env } from "./config.js";
@@ -11,6 +11,8 @@ import { integrationsRouter } from "./modules/integrations/integrations.routes.j
 import { webhooksRouter } from "./modules/webhooks/webhooks.routes.js";
 import { aiRouter } from "./modules/ai/ai.routes.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.js";
+
+const helmet = helmetModule as unknown as (options?: { crossOriginResourcePolicy?: { policy?: string } }) => express.RequestHandler;
 
 export function createApp() {
   const app = express();
