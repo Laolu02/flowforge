@@ -1,0 +1,10 @@
+node_modules
+.next
+dist
+.env
+.env/*
+.env.local
+*.log
+coverage
+apps/server/prisma/migrations/**/migration_lock.toml.bak
+.DS_Store

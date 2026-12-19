@@ -1,0 +1,303 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum WorkflowStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum ExecutionStatus {
+  QUEUED
+  RUNNING
+  WAITING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum NodeExecutionStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  SKIPPED
+  WAITING
+}
+
+enum IntegrationProvider {
+  STRIPE
+  PAYPAL
+  EMAIL
+  GENERIC_HTTP
+  GOOGLE_CALENDAR
+  STRIPE_ISSUING
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  PUBLISHED
+  FAILED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships WorkspaceMember[]
+}
+
+model Workspace {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members      WorkspaceMember[]
+  workflows    Workflow[]
+  integrations Integration[]
+  credentials  Credential[]
+  executions   WorkflowExecution[]
+}
+
+model WorkspaceMember {
+  id          String        @id @default(uuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceRole @default(MEMBER)
+  createdAt   DateTime      @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+}
+
+model Workflow {
+  id              String         @id @default(uuid())
+  workspaceId     String
+  name            String
+  description     String?
+  status          WorkflowStatus @default(DRAFT)
+  activeVersionId String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  versions   WorkflowVersion[]
+  executions WorkflowExecution[]
+  webhooks   WorkflowWebhook[]
+
+  @@index([workspaceId, status])
+}
+
+model WorkflowVersion {
+  id          String    @id @default(uuid())
+  workflowId  String
+  version     Int
+  definition  Json
+  checksum    String
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  executions WorkflowExecution[]
+
+  @@unique([workflowId, version])
+  @@index([workflowId])
+}
+
+model WorkflowWebhook {
+  id         String   @id @default(uuid())
+  webhookId  String   @unique
+  workflowId String
+  createdAt  DateTime @default(now())
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@index([workflowId])
+}
+
+model WorkflowExecution {
+  id                String          @id @default(uuid())
+  workflowId        String
+  workflowVersionId String
+  workspaceId       String
+  status            ExecutionStatus @default(QUEUED)
+  triggerPayload    Json
+  result            Json?
+  error             Json?
+  correlationId     String?
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  workflow        Workflow        @relation(fields: [workflowId], references: [id])
+  workflowVersion WorkflowVersion @relation(fields: [workflowVersionId], references: [id])
+  workspace       Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  nodeExecutions NodeExecution[]
+  events         ExecutionEvent[]
+  approvals      PurchaseApproval[]
+
+  @@index([workspaceId, status])
+  @@index([workflowId, createdAt])
+}
+
+model PurchaseApproval {
+  id          String         @id @default(uuid())
+  executionId String
+  nodeId      String
+  workspaceId String
+  status      ApprovalStatus @default(PENDING)
+  merchant    String
+  amount      Int
+  currency    String
+  description String?
+  requestedAt DateTime       @default(now())
+  decidedAt   DateTime?
+  decidedBy   String?
+
+  execution WorkflowExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  @@unique([executionId, nodeId])
+  @@index([workspaceId, status])
+}
+
+model NodeExecution {
+  id          String              @id @default(uuid())
+  executionId String
+  nodeId      String
+  status      NodeExecutionStatus @default(PENDING)
+  input       Json?
+  output      Json?
+  error       Json?
+  attempt     Int                 @default(0)
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  execution WorkflowExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  logs ExecutionLog[]
+
+  @@unique([executionId, nodeId])
+  @@index([executionId, status])
+}
+
+model ExecutionLog {
+  id              String   @id @default(uuid())
+  nodeExecutionId String?
+  executionId     String
+  level           String
+  message         String
+  metadata        Json?
+  createdAt       DateTime @default(now())
+
+  nodeExecution NodeExecution? @relation(fields: [nodeExecutionId], references: [id], onDelete: SetNull)
+
+  @@index([executionId, createdAt])
+}
+
+model ExecutionEvent {
+  id          String   @id @default(uuid())
+  executionId String
+  nodeId      String?
+  type        String
+  status      String?
+  payload     Json?
+  sequence    Int
+  createdAt   DateTime @default(now())
+
+  execution WorkflowExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  @@unique([executionId, sequence])
+  @@index([executionId, createdAt])
+}
+
+model Integration {
+  id           String              @id @default(uuid())
+  workspaceId  String
+  provider     IntegrationProvider
+  name         String
+  credentialId String?
+  isActive     Boolean             @default(true)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  webhookEvents WebhookEvent[]
+
+  @@index([workspaceId, provider])
+}
+
+model Credential {
+  id            String              @id @default(uuid())
+  workspaceId   String
+  provider      IntegrationProvider
+  name          String
+  encryptedData String
+  keyVersion    String
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, provider])
+}
+
+model WebhookEvent {
+  id            String    @id @default(uuid())
+  provider      String
+  integrationId String
+  externalId    String
+  workspaceId   String
+  processedAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  integration Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, provider, externalId])
+  @@index([workspaceId, createdAt])
+}
+
+model OutboxEvent {
+  id          String       @id @default(uuid())
+  eventType   String
+  aggregateId String
+  payload     Json
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  availableAt DateTime     @default(now())
+  publishedAt DateTime?
+  createdAt   DateTime     @default(now())
+
+  @@index([status, availableAt])
+}

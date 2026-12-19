@@ -1,0 +1,152 @@
+databases:
+  - name: flowforge-postgres
+    databaseName: flowforge
+    user: flowforge
+    plan: free
+
+services:
+  - type: keyvalue
+    name: flowforge-redis
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+  - type: web
+    name: flowforge-api
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @flowforge/shared build && pnpm --filter @flowforge/contracts build && pnpm --filter @flowforge/node-definitions build && pnpm --filter server build
+    startCommand: pnpm --filter server start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: flowforge-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: flowforge-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CREDENTIAL_ENCRYPTION_KEY
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: API_URL
+        sync: false
+      - key: FIREWORKS_API_KEY
+        sync: false
+      - key: FIREWORKS_MODEL
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: PAYPAL_WEBHOOK_ID
+        sync: false
+      - key: SENDBYTE_API_URL
+        sync: false
+      - key: SENDBYTE_API_KEY
+        sync: false
+      - key: SENDBYTE_FROM_EMAIL
+        sync: false
+      - key: RESEND_API_URL
+        value: https://api.resend.com/emails
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        sync: false
+      - key: GMAIL_USER
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
+      - key: GMAIL_FROM_EMAIL
+        sync: false
+
+  - type: worker
+    name: flowforge-worker
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @flowforge/shared build && pnpm --filter @flowforge/contracts build && pnpm --filter @flowforge/node-definitions build && pnpm --filter server build
+    startCommand: node apps/server/dist/worker.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: flowforge-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: flowforge-redis
+          property: connectionString
+      - key: CREDENTIAL_ENCRYPTION_KEY
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: API_URL
+        sync: false
+      - key: FIREWORKS_API_KEY
+        sync: false
+      - key: FIREWORKS_MODEL
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: PAYPAL_WEBHOOK_ID
+        sync: false
+      - key: SENDBYTE_API_URL
+        sync: false
+      - key: SENDBYTE_API_KEY
+        sync: false
+      - key: SENDBYTE_FROM_EMAIL
+        sync: false
+      - key: RESEND_API_URL
+        value: https://api.resend.com/emails
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        sync: false
+      - key: GMAIL_USER
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
+      - key: GMAIL_FROM_EMAIL
+        sync: false
+
+  - type: worker
+    name: flowforge-scheduler
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @flowforge/shared build && pnpm --filter @flowforge/contracts build && pnpm --filter @flowforge/node-definitions build && pnpm --filter server build
+    startCommand: node apps/server/dist/scheduler.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: flowforge-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: flowforge-redis
+          property: connectionString
+      - key: APP_URL
+        sync: false
+      - key: API_URL
+        sync: false
+
+  - type: web
+    name: flowforge-web
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @flowforge/shared build && pnpm --filter @flowforge/contracts build && pnpm --filter @flowforge/node-definitions build && pnpm --filter web build
+    startCommand: pnpm --filter web start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_URL
+        sync: false
