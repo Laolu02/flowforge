@@ -68,7 +68,9 @@ function ExecutionsInner() {
     es.addEventListener("execution", () => { void loadDetail(selectedId); void loadList(); });
     es.addEventListener("end", () => { es.close(); void loadDetail(selectedId); void loadList(); });
     es.onerror = () => { es.close(); };
-    return () => { es.close(); };
+    // Polling fallback keeps updates working when SSE is unavailable (e.g. serverless deployments).
+    const poll = setInterval(() => { void loadDetail(selectedId); void loadList(); }, 3000);
+    return () => { es.close(); clearInterval(poll); };
   }, [selectedId, isActive, loadDetail, loadList]);
 
   const filtered = useMemo(() => executions.filter(exec => {

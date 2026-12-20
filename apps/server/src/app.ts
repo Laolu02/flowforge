@@ -17,7 +17,15 @@ const helmet = helmetModule as unknown as (options?: { crossOriginResourcePolicy
 export function createApp() {
   const app = express();
   app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
-  app.use(cors({ origin: env.APP_URL, credentials: true }));
+  const allowedOrigins = env.APP_URL.split(",").map(origin => origin.trim().replace(/\/+$/, "")).filter(Boolean);
+  app.use(cors({
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      const normalized = origin.replace(/\/+$/, "");
+      return callback(null, allowedOrigins.includes(normalized));
+    },
+    credentials: true
+  }));
   app.use(cookieParser());
 
   // Webhook routes must receive the raw body for signature verification before JSON parsing.

@@ -258,6 +258,41 @@ Connect these from **Integrations**:
 
 Company email uses the existing Email integration selected as the workspace default (Gmail SMTP, Resend or SendByte).
 
+
+## Deploying web and server separately on Vercel
+
+When the web and server are separate Vercel projects, configure each project with the correct Root Directory.
+
+### Web project (Root Directory: `apps/web`)
+
+Add these Project Environment Variables in Vercel, then redeploy:
+
+```env
+API_URL=https://<your-server-deployment-url>
+```
+
+- Use the server origin only, without a trailing `/api`.
+- `NEXT_PUBLIC_API_URL` is accepted as a fallback name.
+- The Next.js app rewrites browser `/api/*` requests to `${API_URL}/api/*`, keeping cookies same-origin in the browser.
+- Environment changes require a new deployment because Next rewrites are evaluated at build time.
+
+### Server project (Root Directory: `apps/server`)
+
+Add the server environment variables (`DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `CREDENTIAL_ENCRYPTION_KEY`, AI/payment/email keys, etc.) and set:
+
+```env
+APP_URL=https://<your-web-deployment-url>
+API_URL=https://<your-server-deployment-url>
+```
+
+- If you need multiple allowed web origins, `APP_URL` accepts a comma-separated list.
+- `apps/server/vercel.json` and `apps/server/api/index.ts` expose the Express app as a serverless function for Vercel.
+- Apply migrations to the production database with `pnpm --filter server db:deploy`.
+
+### Important worker/scheduler note
+
+The API can run serverless, but BullMQ workers, delay continuations, the outbox dispatcher and the scheduler require a long-running process. Deploy the `worker` and `scheduler` processes on Render/Railway/Fly (see `render.yaml`). If you keep the API on Render instead, point the Vercel web project `API_URL` at the Render API URL.
+
 ## 10. Stop everything
 
 Stop the four terminal processes with `Ctrl+C`, then stop the containers:
