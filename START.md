@@ -98,7 +98,15 @@ pnpm db:generate
 pnpm db:migrate
 ```
 
-For an existing deployment database, use `pnpm db:deploy` instead of `pnpm db:migrate`.
+For a managed/deployment database (Render, Neon, Supabase, etc.), use `pnpm db:deploy` instead of `pnpm db:migrate`.
+
+`prisma migrate dev` is for local development databases only — it creates a shadow database and may try to terminate existing connections, which managed PostgreSQL roles often cannot do (for example: `permission denied to terminate process`). If your `apps/server/.env` points at Render, run:
+
+```bash
+pnpm --filter server db:deploy
+```
+
+To develop migrations locally, point `DATABASE_URL` at a local PostgreSQL/Docker instance and keep the Render URL only for deployment.
 
 ## 5. Configure the web rewrite (optional locally)
 
